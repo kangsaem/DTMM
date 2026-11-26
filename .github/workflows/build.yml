@@ -1,19 +1,54 @@
 name: Windows build
 
-on:
-  push:
+on:                                   # DTMM 11/26: 공개 저장소(빌드 무료) — main 에 올릴 때마다 빌드·시험, 완성본은 Artifacts 1일 보관
+  push:                               # update/*.zip = 같은 실행 안에서 먼저 풀어 커밋한 뒤 그 커밋으로 빌드(DTME·DTMC 와 같은 규칙)
     branches: [main]
-    tags: ["v*"]
-  workflow_dispatch:
+    paths-ignore: ["HANDOFF.md", "docs/**", "update/README.md"]   # 문서만 = 빌드 안 함(README.md 는 앱에 들어가서 제외 안 함)
+  workflow_dispatch:                  # 수동 실행(다시 빌드)
 
 permissions:
-  contents: write
+  contents: write                     # update zip 적용 커밋 · 버전 태그(배포 기록)
+
+concurrency:                          # 빌드 차례대로(zip 적용 커밋이 겹치지 않게)
+  group: windows-build
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: windows-latest
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.u.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main                                    # 늘 최신 main
+      - name: zip 적용 시험
+        run: python3 tests/test_apply_update.py "$RUNNER_TEMP/au"
+      - id: u
+        name: update/ 의 zip 풀기 → 커밋(있을 때만)
+        run: |
+          set +e
+          python3 tools/apply_update.py .
+          rc=$?
+          set -e
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if [ "$rc" = 0 ]; then msg="update zip 적용 [자동]"; else msg="update zip 일부 거부 — 로그 확인 [자동]"; fi
+            git commit -q -m "$msg"
+            for i in 1 2 3; do git push origin HEAD:main && break; git pull -q --rebase origin main; done
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$rc" != 0 ]; then echo "::error::zip 이 거부됨(위 로그). 거부된 zip 은 치웠고 빌드하지 않음 — 고친 zip 을 다시 올리세요."; exit 1; fi
+
+  build:
+    needs: check
+    runs-on: windows-latest           # 러너 오류가 나면 이 줄을 확인
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}          # zip 을 풀었으면 그 커밋
 
       - uses: actions/setup-python@v5
         with:
@@ -215,23 +250,24 @@ jobs:
         with:
           name: MOSCO-${{ steps.ver.outputs.version }}-windows
           path: dist/MOSCO
-          retention-days: 30
+          retention-days: 1           # DTMM 11/26: 하루 뒤 자동 삭제(받았다고 하면 그 전에 지움)
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-shots
           path: ui_shots
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: ignore
 
-      - name: Zip for release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: Compress-Archive -Path dist/MOSCO -DestinationPath MOSCO-${{ github.ref_name }}-windows.zip
-
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: MOSCO-${{ github.ref_name }}-windows.zip
+      - name: 버전 태그(배포 기록 · 새 버전일 때만)
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          v="${{ steps.ver.outputs.version }}"
+          if gh api "repos/$R/git/ref/tags/v$v" >/dev/null 2>&1; then echo "v$v 태그 있음(같은 버전 다시 빌드)"; exit 0; fi
+          gh api "repos/$R/git/refs" -f ref="refs/tags/v$v" -f sha="${{ needs.check.outputs.sha }}" >/dev/null
+          echo "새 버전 → 태그 v$v 붙임"

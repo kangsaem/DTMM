@@ -1,7 +1,15 @@
-# HANDOFF — MOSCO (Mosaic + Cosmo)
+# HANDOFF — MOSCO (Mosaic + Cosmo) · 저장소 `kangsaem/DTMM`
 
 다음 대화는 이 문서를 기준으로 이어서 작업한다. **현재 v0.8.3 (2026-11-18). 1단계(DTME UI 통일) 완료 → 지금은 2단계(앱 보완) · B-1 실영상 테스트 대기.**
 
+> ### 🔧 2026-11-26 규칙 — 저장소 이름·배포·zip (세 앱 DTME·DTMC·DTMM 같은 규칙)
+> - **저장소 = `kangsaem/DTMM`**(11/26 사용자가 MOSCO → DTMM 으로 이름 변경 · 예전 주소는 자동 연결 · **예전 이름 MOSCO 로 새 저장소 만들지 말 것**). 앱 이름(MOSCO.exe·창 제목)은 그대로.
+> - **공개 유지**(사용자 결정 11/26 — 빌드 무료 · DTME·DTMC 는 비공개라 그쪽 무료 한도를 안 씀). 비공개 전환·R2·Release·새 버전 알림 = 안 함. 코드가 보이는 건 감수.
+> - **완성본 = Actions Artifacts, 1일 뒤 자동 삭제**. 사용자가 "받았다" 하면 Claude 가 그 Artifact 를 바로 지움(`gh api -X DELETE repos/kangsaem/DTMM/actions/artifacts/<ID>`).
+> - **버전(`app/mosco/__init__.py`)은 사용자가 "배포하자" 할 때만 올림.** 빌드는 main 에 올릴 때마다(문서 HANDOFF·docs 만 바꾸면 안 돎 — README 는 앱에 들어가서 빌드됨). 새 버전으로 빌드가 성공하면 Actions 가 태그 `v<버전>`(배포 기록)을 붙임.
+> - **저장소에 쓸 수 없는 대화(무료 채팅 등)에서는 Claude 가 고친 파일을 '저장소와 같은 폴더 구조의 zip 하나'로 줌**, 지울 파일은 zip 맨 위 `_delete.txt`(한 줄에 경로 하나). 사용자는 GitHub 웹 `update/` 폴더에 그 zip 을 올리고 Commit → Actions 가 같은 실행 안에서 풀어 커밋 → 빌드·시험(`tools/apply_update.py`, 시험 `tests/test_apply_update.py`, DTME 것 그대로). 거부 = 저장소 밖 경로·`.github/`·`.git/`·`update/`·링크·300MB 초과(아무것도 안 바꾸고 zip 만 치움 → 빌드 실패 메일). 쓸 수 있는 대화에서는 지금처럼 직접 커밋.
+> - 사용자용 순서: `docs/RELEASE_GUIDE.md`.
+>
 > ### 📝 2026-11-19 혼자 업데이트하기 — 의견만 정리(구현 안 함, 사용자 결정)
 > 사용자 질문: 유료 구독 없이 나중에 업데이트·GitHub 업로드 방법·지금 단순화. **결론·나중에 할 일은 `docs/SOLO_UPDATE_REPLY.md`**(DTME `docs/SOLO_UPDATE_PLAN.md` 에 대한 답, Fable 검토 반영).
 > 요약: 무료로는 지금 방식 불가(필요한 달만 Pro) · 완성본 zip 은 사용자가 로컬 보관(Releases 에 안 올림, 한 벌 더 권장) · 나중에 할 일 = 패키지 20개(간접 포함)·Python·pip 고정, ffmpeg 정식판을 자기 저장소 `ffmpeg-keep` 릴리스에 보관(SHA256·GPL 라이선스 동봉), 문서 커밋 빌드 제외(README 는 앱에 들어가 제외 금지), 문법 검사·실패 요약·run_ok, 액션 Node 20 노후 대응, `UPDATE_GUIDE.md`(파일+이름 검색어·Revert·오프라인 3종 보관)·HANDOFF 맨 앞 요약. 설정 파일 분리는 안 함. DTMC 같은 기준 여부 = 미정.
@@ -501,7 +509,7 @@ app/mosco/ui_auto.py      AUTO 팝업·샘플 창 (DTME AUTO_UI 틀)
 
 ## 1. 현재 상태 — v0.6.2 (2026-11-06)
 
-- 저장소: `kangsaem/MOSCO` (main). push 하면 GitHub Actions → Windows 빌드 → Actions → 최신 "Windows build" → Artifacts **`MOSCO-<버전>-windows`**
+- 저장소: `kangsaem/DTMM` (main). push 하면 GitHub Actions → Windows 빌드 → Actions → 최신 "Windows build" → Artifacts **`MOSCO-<버전>-windows`**
 - Actions(Windows)에서 엔진 점검(합성 FHD 29.97 ProRes) · 화면 점검(오프스크린) · exe 실행+모델 로드 점검 통과
 - Linux 작업 환경에서 샘플 사진 영상(인터뷰 1인 / 군중)으로 분석·렌더·화면 확인. **실제 방송 원본으로는 아직 테스트 안 함**
 - 참고 프로젝트: `kangsaem/DTME` (화면 규칙·빌드 방식 그대로 따름)
@@ -512,7 +520,7 @@ app/mosco/ui_auto.py      AUTO 팝업·샘플 창 (DTME AUTO_UI 틀)
 - 구체적인 작업은 **선택지와 추천을 먼저 보여주고 상의 후 결정**, "ㄱㄱ" = 바로 진행
 - 화면에 설명 문구 넣지 말 것(단축키는 툴팁). 화면은 단순하게. 렌더 버튼 빨강, 켜진 토글 **파랑**(v0.6.1 DTME 통일, 예전 노랑). 한국식 색(빨강=상승/매수, 파랑=하락/매도)
 - 대화가 길어져 압축되면 "새 대화로 넘어갈까요?" 먼저 묻기
-- **빌드를 올릴 때마다(= 매 커밋·푸시마다) 반드시 링크를 같이 줄 것** (사용자 재확인 2026-11-13): 최소한 Actions 실행 페이지 링크 `https://github.com/kangsaem/MOSCO/actions/runs/<실행ID>`. 빌드가 끝났으면 윈도우 빌드 다운로드(아티팩트) 링크도: `https://github.com/kangsaem/MOSCO/actions/runs/<실행ID>/artifacts/<아티팩트ID>` (`gh api repos/kangsaem/MOSCO/actions/runs/<ID>/artifacts`). 링크 없이 버전만 보고하지 말 것.
+- **빌드를 올릴 때마다(= 매 커밋·푸시마다) 반드시 링크를 같이 줄 것** (사용자 재확인 2026-11-13): 최소한 Actions 실행 페이지 링크 `https://github.com/kangsaem/DTMM/actions/runs/<실행ID>`. 빌드가 끝났으면 윈도우 빌드 다운로드(아티팩트) 링크도: `https://github.com/kangsaem/DTMM/actions/runs/<실행ID>/artifacts/<아티팩트ID>` (`gh api repos/kangsaem/DTMM/actions/runs/<ID>/artifacts`). 링크 없이 버전만 보고하지 말 것.
 
 ## 3. 사용 환경·원본
 
